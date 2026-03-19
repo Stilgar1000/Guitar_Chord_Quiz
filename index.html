@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#185FA5" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Chord Quiz" />
+  <title>Guitar Chord Quiz</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: #f5f5f3; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+    .app { max-width: 480px; margin: 0 auto; padding: 16px; min-height: 100%; display: flex; flex-direction: column; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 8px 0 16px; }
+    header h1 { font-size: 18px; font-weight: 600; color: #1a1a1a; }
+    .score-wrap { text-align: right; }
+    .score-val { font-size: 16px; font-weight: 600; color: #1a1a1a; }
+    .streak-val { font-size: 12px; color: #888; margin-top: 2px; }
+    .progress-bar { height: 4px; background: #e5e5e5; border-radius: 2px; margin-bottom: 12px; }
+    .progress-fill { height: 4px; background: #185FA5; border-radius: 2px; transition: width 0.3s; width: 0%; }
+    .card { background: #fff; border-radius: 16px; padding: 20px 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 16px; }
+    .question-label { font-size: 13px; color: #888; text-align: center; margin-bottom: 12px; }
+    .staff-row { display: flex; justify-content: center; align-items: flex-start; gap: 4px; }
+    .staff-col { display: flex; flex-direction: column; align-items: center; }
+    .staff-col-label { font-size: 11px; color: #aaa; margin-top: 4px; }
+    .divider { width: 1px; background: #e5e5e5; margin: 0 4px; align-self: stretch; }
+    .answer-row { display: flex; gap: 8px; width: 100%; margin-top: 14px; align-items: center; }
+    .answer-input { flex: 1; padding: 12px 14px; font-size: 20px; font-weight: 600; border: 1.5px solid #ddd; border-radius: 12px; background: #fff; color: #1a1a1a; text-align: center; outline: none; }
+    .answer-input:focus { border-color: #185FA5; }
+    .answer-input.correct { background: #EAF3DE; border-color: #639922; color: #27500A; }
+    .answer-input.wrong { background: #FCEBEB; border-color: #A32D2D; color: #501313; }
+    .submit-btn { padding: 12px 20px; font-size: 15px; font-weight: 600; border: none; border-radius: 12px; background: #185FA5; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; white-space: nowrap; }
+    .submit-btn:active { background: #0e4a85; }
+    .next-btn { padding: 12px 20px; font-size: 15px; font-weight: 600; border: 1.5px solid #ddd; border-radius: 12px; background: #fff; color: #1a1a1a; cursor: pointer; display: none; -webkit-tap-highlight-color: transparent; }
+    .next-btn:active { background: #f0f0f0; }
+    .valid-answers { font-size: 11px; color: #bbb; margin-top: 6px; text-align: center; }
+    .feedback { min-height: 26px; font-size: 14px; font-weight: 600; text-align: center; margin-top: 10px; color: #888; }
+    .feedback.ok { color: #3B6D11; }
+    .feedback.no { color: #A32D2D; }
+    .bottom-row { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
+    .hint-toggle { font-size: 13px; color: #aaa; text-decoration: underline; background: none; border: none; cursor: pointer; padding: 4px 0; }
+    .hint-box { font-size: 13px; color: #555; background: #f5f5f3; border-radius: 10px; padding: 10px 14px; margin-top: 10px; display: none; line-height: 1.6; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>&#127928; Chord Quiz</h1>
+    <div class="score-wrap">
+      <div class="score-val" id="score-display">0 / 0</div>
+      <div class="streak-val" id="streak-display"></div>
+    </div>
+  </header>
+  <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+  <div class="card">
+    <div class="question-label">Name the chord shown on the staff</div>
+    <div class="staff-row">
+      <div class="staff-col">
+        <svg id="svg-triad" viewBox="0 0 160 175" width="148" height="162" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="staff-col-label">Triad</div>
+      </div>
+      <div class="divider"></div>
+      <div class="staff-col">
+        <svg id="svg-full" viewBox="0 0 185 175" width="172" height="162" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="staff-col-label">Full chord</div>
+      </div>
+    </div>
+    <div class="answer-row">
+      <input class="answer-input" id="answer-input" type="text" placeholder="G, Am, F…" maxlength="8" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" />
+      <button class="submit-btn" id="submit-btn" onclick="submitAnswer()">Check</button>
+      <button class="next-btn" id="next-btn" onclick="nextQuestion()">Next &#8594;</button>
+    </div>
+    <div class="valid-answers">Type chord name — G, C, D, E, A, Em, Am, F, Bm</div>
+    <div class="feedback" id="feedback"></div>
+    <div class="bottom-row">
+      <button class="hint-toggle" id="hint-btn" onclick="toggleHint()">show hint</button>
+    </div>
+    <div class="hint-box" id="hint-box"></div>
+  </div>
+</div>
+<script>
+const chords=[
+  {name:"G", aliases:["g"],triad:["G4","B4","D5"],full:["G4","B4","D5","G5","B5"],hint:"Open G: G B D — major triad (root, major 3rd, 5th)"},
+  {name:"C", aliases:["c"],triad:["C4","E4","G4"],full:["C4","E4","G4","C5","E5"],hint:"Open C: C E G — major triad (root, major 3rd, 5th)"},
+  {name:"D", aliases:["d"],triad:["D5","F#5","A5"],full:["D5","F#5","A5","D6"],hint:"Open D: D F# A — major triad (root, major 3rd, 5th)"},
+  {name:"E", aliases:["e"],triad:["E4","G#4","B4"],full:["E4","B4","E5","G#5","B5","E6"],hint:"Open E: E G# B — major triad (root, major 3rd, 5th)"},
+  {name:"A", aliases:["a"],triad:["A4","C#5","E5"],full:["A4","E5","A5","C#6","E6"],hint:"Open A: A C# E — major triad (root, major 3rd, 5th)"},
+  {name:"Em",aliases:["em","emin","e minor","e min"],triad:["E4","G4","B4"],full:["E4","B4","E5","G5","B5","E6"],hint:"Open Em: E G B — minor triad (G natural, not G#)"},
+  {name:"Am",aliases:["am","amin","a minor","a min"],triad:["A4","C5","E5"],full:["A4","E5","A5","C5","E6"],hint:"Open Am: A C E — minor triad (C natural, not C#)"},
+  {name:"F", aliases:["f"],triad:["F4","A4","C5"],full:["F4","A4","C5","F5"],hint:"Barre F (1st fret): F A C — major triad"},
+  {name:"Bm",aliases:["bm","bmin","b minor","b min"],triad:["B4","D5","F#5"],full:["B4","F#5","B5","D6","F#6"],hint:"Barre Bm (2nd fret): B D F# — minor triad"},
+];
+const STEPS=["C","D","E","F","G","A","B"];
+function parseNote(s){return{letter:s[0],oct:parseInt(s[s.length-1]),sharp:s.includes("#")};}
+function staffSlot(s){const{letter,oct}=parseNote(s);return(oct-4)*7+STEPS.indexOf(letter);}
+const E4s=staffSlot("E4"),F5s=staffSlot("F5"),B4s=staffSlot("B4");
+const BOTTOM_Y=128,HS=5,RX=8,RY=6,SVG_NS="http://www.w3.org/2000/svg";
+function slotToY(s){return BOTTOM_Y-(s-E4s)*HS;}
+function drawChord(svgId,notes,color,staffL,staffR,noteCX){
+  const svg=document.getElementById(svgId);svg.innerHTML="";
+  function mk(tag,attrs){const e=document.createElementNS(SVG_NS,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e;}
+  ["E4","G4","B4","D5","F5"].forEach(n=>{const y=slotToY(staffSlot(n));svg.appendChild(mk("line",{x1:staffL,y1:y,x2:staffR,y2:y,stroke:"#ccc","stroke-width":"1.2"}));});
+  const clef=mk("text",{x:"4",y:String(slotToY(staffSlot("G4"))+8),"font-size":"50",fill:"#333","font-family":"Georgia,serif"});
+  clef.textContent="\uD834\uDD1E";svg.appendChild(clef);
+  const slots=notes.map(staffSlot),minS=Math.min(...slots),maxS=Math.max(...slots);
+  if(minS<E4s){for(let s=E4s-2;s>=minS;s-=2){const ly=slotToY(s);svg.appendChild(mk("line",{x1:noteCX-13,y1:ly,x2:noteCX+20,y2:ly,stroke:"#ccc","stroke-width":"1.2"}));}}
+  if(maxS>F5s){for(let s=F5s+2;s<=maxS;s+=2){const ly=slotToY(s);svg.appendChild(mk("line",{x1:noteCX-13,y1:ly,x2:noteCX+20,y2:ly,stroke:"#ccc","stroke-width":"1.2"}));}}
+  const sorted=notes.map(str=>({str,slot:staffSlot(str)})).sort((a,b)=>a.slot-b.slot);
+  const offsets=sorted.map(()=>0);
+  for(let i=1;i<sorted.length;i++){if(sorted[i].slot-sorted[i-1].slot===1){offsets[i]=offsets[i-1]===0?RX*2+2:0;}}
+  sorted.forEach(({str,slot},i)=>{
+    const y=slotToY(slot),{sharp}=parseNote(str),ox=offsets[i];
+    if(sharp){const sh=mk("text",{x:noteCX+ox-13,y:y+5,"font-size":"13",fill:color,"font-family":"Georgia,serif"});sh.textContent="\u266F";svg.appendChild(sh);}
+    svg.appendChild(mk("ellipse",{cx:noteCX+ox,cy:y,rx:RX,ry:RY,fill:color}));
+  });
+  const mid=(minS+maxS)/2,stemUp=mid<=B4s,stemX=stemUp?noteCX+RX:noteCX-RX;
+  const baseY=stemUp?slotToY(maxS):slotToY(minS),endY=stemUp?slotToY(maxS)-36:slotToY(minS)+36;
+  svg.appendChild(mk("line",{x1:stemX,y1:baseY,x2:stemX,y2:endY,stroke:color,"stroke-width":"1.8"}));
+}
+let currentChord,score=0,total=0,streak=0,answered=false;
+function nextQuestion(){
+  answered=false;
+  const inp=document.getElementById("answer-input");
+  inp.value="";inp.className="answer-input";inp.disabled=false;
+  document.getElementById("feedback").textContent="";
+  document.getElementById("feedback").className="feedback";
+  document.getElementById("submit-btn").style.display="inline-block";
+  document.getElementById("next-btn").style.display="none";
+  document.getElementById("hint-box").style.display="none";
+  document.getElementById("hint-btn").textContent="show hint";
+  currentChord=chords[Math.floor(Math.random()*chords.length)];
+  drawChord("svg-triad",currentChord.triad,"#185FA5",38,152,104);
+  drawChord("svg-full",currentChord.full,"#3B6D11",38,178,118);
+  document.getElementById("hint-box").textContent=currentChord.hint;
+  setTimeout(()=>inp.focus(),100);
+}
+function submitAnswer(){
+  if(answered)return;
+  const inp=document.getElementById("answer-input");
+  const raw=inp.value.trim();if(!raw){inp.focus();return;}
+  answered=true;total++;inp.disabled=true;
+  document.getElementById("submit-btn").style.display="none";
+  document.getElementById("next-btn").style.display="inline-block";
+  const guess=raw.toLowerCase().replace(/\s+/g,"");
+  const allValid=[currentChord.name.toLowerCase(),...currentChord.aliases];
+  const correct=allValid.includes(guess);
+  if(correct){
+    score++;streak++;inp.className="answer-input correct";inp.value=currentChord.name;
+    document.getElementById("feedback").textContent=streak>=3?"Correct! "+streak+" in a row! \uD83D\uDD25":"Correct!";
+    document.getElementById("feedback").className="feedback ok";
+  }else{
+    streak=0;inp.className="answer-input wrong";
+    document.getElementById("feedback").textContent="Not quite \u2014 it was "+currentChord.name+".";
+    document.getElementById("feedback").className="feedback no";
+  }
+  document.getElementById("score-display").textContent=score+" / "+total;
+  document.getElementById("streak-display").textContent=streak>=2?streak+" streak \uD83D\uDD25":"";
+  document.getElementById("progress-fill").style.width=Math.round((score/Math.max(total,1))*100)+"%";
+}
+function toggleHint(){
+  const box=document.getElementById("hint-box"),showing=box.style.display==="block";
+  box.style.display=showing?"none":"block";
+  document.getElementById("hint-btn").textContent=showing?"show hint":"hide hint";
+}
+document.getElementById("answer-input").addEventListener("keydown",e=>{
+  if(e.key==="Enter")answered?nextQuestion():submitAnswer();
+});
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js'));}
+nextQuestion();
+</script>
+</body>
+</html>
